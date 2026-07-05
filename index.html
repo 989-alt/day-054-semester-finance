@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>학기말 정산 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Fira+Code:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B0F1A;
+    --surface: #151B2B;
+    --surface-elevated: #1D2436;
+    --border: #2A3245;
+    --text: #F8FAFC;
+    --muted: #94A3B8;
+    --accent: #6366F1;
+    --accent-hover: #4F46E5;
+    --green: #22C55E;
+    --red: #F43F5E;
+    --warning: #F59E0B;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Manrope', system-ui, sans-serif;
+    line-height: 1.6;
+    font-size: 16px;
+  }
+
+  .mono { font-family: 'Fira Code', monospace; font-variant-numeric: tabular-nums; }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: 16px 24px;
+    background: rgba(11, 15, 26, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  header h1 { font-size: 18px; margin: 0; font-weight: 800; }
+
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 2fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 768px) {
+    .summary-grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    transition: border-color 200ms ease, background-color 250ms ease;
+  }
+
+  .card-label {
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    margin: 0 0 8px 0;
+  }
+
+  .card-value {
+    font-size: clamp(1.75rem, 5vw, 2.5rem);
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .card-value.balance {
+    font-size: clamp(2.25rem, 6vw, 3.5rem);
+  }
+
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px;
+    width: fit-content;
+  }
+
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 200ms ease, color 200ms ease;
+    min-height: 36px;
+  }
+
+  .tab-btn.active { background: var(--accent); color: #fff; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+    min-height: 44px;
+  }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--red);
+    border: 1px solid rgba(244, 63, 94, 0.2);
+    padding: 6px 12px;
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .btn-danger:hover { background: rgba(244, 63, 94, 0.1); }
+
+  .row-flex { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+  input, select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+  }
+
+  input:focus, select:focus, button:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left;
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td { padding: 12px 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  tbody tr:hover { background: var(--surface-elevated); }
+  .amount-cell { text-align: right; }
+
+  .badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .badge-green { background: rgba(34, 197, 94, 0.1); color: var(--green); }
+  .badge-red { background: rgba(244, 63, 94, 0.1); color: var(--red); }
+  .badge-accent { background: rgba(99, 102, 241, 0.1); color: var(--accent); }
+
+  .empty-state { color: var(--muted); text-align: center; padding: 40px 16px; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-overlay.hidden { display: none; }
+
+  .modal-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    max-width: 480px;
+    width: 90%;
+    padding: 24px;
+  }
+
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-close { background: transparent; border: none; color: var(--muted); font-size: 20px; cursor: pointer; min-width: 44px; min-height: 44px; }
+
+  .settlement-table th, .settlement-table td { text-align: left; }
+
+  @media (max-width: 768px) {
+    table, thead, tbody, th, td, tr { display: block; }
+    thead { display: none; }
+    tbody tr {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      padding: 8px;
+    }
+    tbody td {
+      border-bottom: none;
+      display: flex;
+      justify-content: space-between;
+    }
+    tbody td::before {
+      content: attr(data-label);
+      color: var(--muted);
+      font-size: 13px;
+    }
+  }
+
+  @media print {
+    header, .tabs, .no-print { display: none !important; }
+    body { background: #fff; color: #111; }
+    .card { background: #fff; border: 1px solid #ccc; }
+    #panel-transactions, #panel-students { display: none !important; }
+    #panel-settlement { display: block !important; }
+  }
+
+  .footer-note { color: var(--muted); font-size: 13px; margin-top: 32px; text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎒 학기말 정산 계산기</h1>
+  <div class="header-actions no-print">
+    <input type="file" id="import-file-input" accept="application/json" style="display:none" data-testid="import-input" />
+    <button class="btn btn-ghost" id="btn-import" data-testid="btn-import">불러오기</button>
+    <button class="btn btn-ghost" id="btn-export" data-testid="btn-export">내보내기</button>
+    <button class="btn btn-ghost" id="btn-print" data-testid="btn-print">인쇄</button>
+  </div>
+</header>
+
+<main>
+  <section class="summary-grid">
+    <div class="card">
+      <p class="card-label">총수입</p>
+      <p class="card-value mono positive" id="total-income" data-testid="total-income">₩0</p>
+    </div>
+    <div class="card">
+      <p class="card-label">총지출</p>
+      <p class="card-value mono negative" id="total-expense" data-testid="total-expense">₩0</p>
+    </div>
+    <div class="card">
+      <p class="card-label">잔액</p>
+      <p class="card-value balance mono" id="total-balance" data-testid="total-balance">₩0</p>
+    </div>
+  </section>
+
+  <nav class="tabs no-print">
+    <button class="tab-btn active" data-tab="students" data-testid="tab-students">학생 명단</button>
+    <button class="tab-btn" data-tab="transactions" data-testid="tab-transactions">거래 내역</button>
+    <button class="tab-btn" data-tab="settlement" data-testid="tab-settlement">정산 결과</button>
+  </nav>
+
+  <section id="panel-students" class="panel active">
+    <div class="card">
+      <div class="row-flex">
+        <h2 style="margin:0;font-size:16px;">학생 명단</h2>
+        <button class="btn btn-primary" id="btn-add-student" data-testid="btn-add-student">+ 학생 추가</button>
+      </div>
+      <div id="student-list" data-testid="student-list"></div>
+    </div>
+  </section>
+
+  <section id="panel-transactions" class="panel">
+    <div class="card">
+      <div class="row-flex">
+        <h2 style="margin:0;font-size:16px;">거래 내역</h2>
+        <button class="btn btn-primary" id="btn-add-transaction" data-testid="btn-add-transaction">+ 거래 추가</button>
+      </div>
+
+      <div class="form-grid no-print">
+        <div>
+          <label for="filter-category">카테고리 필터</label>
+          <select id="filter-category" data-testid="filter-category">
+            <option value="">전체</option>
+            <option value="우유값">우유값</option>
+            <option value="현장학습비">현장학습비</option>
+            <option value="준비물비">준비물비</option>
+            <option value="간식비">간식비</option>
+            <option value="학급운영비">학급운영비</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="transaction-table-wrap" data-testid="transaction-table-wrap"></div>
+    </div>
+  </section>
+
+  <section id="panel-settlement" class="panel">
+    <div class="card">
+      <div class="row-flex">
+        <h2 style="margin:0;font-size:16px;">정산 결과</h2>
+        <button class="btn btn-primary no-print" id="btn-settle" data-testid="btn-settle">정산하기</button>
+      </div>
+      <div id="settlement-result" data-testid="settlement-result"></div>
+    </div>
+  </section>
+
+  <p class="footer-note">학생 정보는 이 브라우저(localStorage)에만 저장되며, 서버로 전송되지 않습니다.</p>
+</main>
+
+<div class="modal-overlay hidden" id="student-modal" data-testid="student-modal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3 style="margin:0;">학생 추가</h3>
+      <button class="modal-close" id="close-student-modal" aria-label="닫기" data-testid="close-student-modal">&times;</button>
+    </div>
+    <form id="student-form">
+      <label for="student-name-input">이름</label>
+      <input type="text" id="student-name-input" data-testid="student-name-input" placeholder="예: 김민준" required />
+      <div style="margin-top:16px; display:flex; gap:8px; justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary" data-testid="submit-student">추가</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="transaction-modal" data-testid="transaction-modal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h3 style="margin:0;">거래 추가</h3>
+      <button class="modal-close" id="close-transaction-modal" aria-label="닫기" data-testid="close-transaction-modal">&times;</button>
+    </div>
+    <form id="transaction-form">
+      <label for="tx-type-input">유형</label>
+      <select id="tx-type-input" data-testid="tx-type-input">
+        <option value="income">수입</option>
+        <option value="expense">지출</option>
+      </select>
+
+      <label for="tx-category-input" style="margin-top:12px;">카테고리</label>
+      <select id="tx-category-input" data-testid="tx-category-input">
+        <option value="우유값">우유값</option>
+        <option value="현장학습비">현장학습비</option>
+        <option value="준비물비">준비물비</option>
+        <option value="간식비">간식비</option>
+        <option value="학급운영비">학급운영비</option>
+        <option value="기타">기타</option>
+      </select>
+
+      <label for="tx-amount-input" style="margin-top:12px;">금액(원)</label>
+      <input type="number" id="tx-amount-input" data-testid="tx-amount-input" min="0" required />
+
+      <label for="tx-date-input" style="margin-top:12px;">날짜</label>
+      <input type="date" id="tx-date-input" data-testid="tx-date-input" required />
+
+      <label for="tx-memo-input" style="margin-top:12px;">메모</label>
+      <input type="text" id="tx-memo-input" data-testid="tx-memo-input" placeholder="선택 입력" />
+
+      <div style="margin-top:16px; display:flex; gap:8px; justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary" data-testid="submit-transaction">추가</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'semesterFinanceData';
+  var CATEGORIES = ['우유값', '현장학습비', '준비물비', '간식비', '학급운영비', '기타'];
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        return {
+          students: parsed.students || [],
+          transactions: parsed.transactions || [],
+          settlement: parsed.settlement || null,
+          nextStudentNumber: parsed.nextStudentNumber || (parsed.students ? parsed.students.length + 1 : 1)
+        };
+      }
+    } catch (e) { /* ignore malformed storage */ }
+    return { students: [], transactions: [], settlement: null, nextStudentNumber: 1 };
+  }
+
+  var state = loadState();
+  var currentTab = 'students';
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function uid(prefix) {
+    return prefix + '-' + Math.random().toString(36).slice(2, 10) + '-' + state.transactions.length + state.students.length;
+  }
+
+  function formatWon(n) {
+    var sign = n < 0 ? '-' : '';
+    return sign + '₩' + Math.abs(Math.round(n)).toLocaleString('ko-KR');
+  }
+
+  // ---------- Student management ----------
+
+  function addStudent(name) {
+    var trimmed = (name || '').trim();
+    if (!trimmed) return null;
+    var student = { id: uid('stu'), number: state.nextStudentNumber, name: trimmed };
+    state.students.push(student);
+    state.nextStudentNumber += 1;
+    saveState();
+    renderStudents();
+    renderSettlementPlaceholderIfNeeded();
+    return student;
+  }
+
+  function deleteStudent(id) {
+    state.students = state.students.filter(function (s) { return s.id !== id; });
+    saveState();
+    renderStudents();
+  }
+
+  function renderStudents() {
+    var container = document.getElementById('student-list');
+    if (state.students.length === 0) {
+      container.innerHTML = '<div class="empty-state" data-testid="student-empty">등록된 학생이 없습니다. "+ 학생 추가"로 시작하세요.</div>';
+      return;
+    }
+    var rows = state.students
+      .slice()
+      .sort(function (a, b) { return a.number - b.number; })
+      .map(function (s) {
+        return '' +
+          '<tr data-testid="student-row-' + s.id + '">' +
+          '<td data-label="번호">' + s.number + '</td>' +
+          '<td data-label="이름" data-testid="student-name-' + s.id + '">' + escapeHtml(s.name) + '</td>' +
+          '<td data-label="관리"><button class="btn btn-danger" data-action="delete-student" data-id="' + s.id + '" data-testid="delete-student-' + s.id + '">삭제</button></td>' +
+          '</tr>';
+      }).join('');
+    container.innerHTML = '' +
+      '<table data-testid="student-table"><thead><tr><th>번호</th><th>이름</th><th>관리</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  // ---------- Transaction management ----------
+
+  function addTransaction(tx) {
+    if (!tx || !tx.amount || Number(tx.amount) <= 0) return null;
+    var record = {
+      id: uid('tx'),
+      type: tx.type === 'expense' ? 'expense' : 'income',
+      category: CATEGORIES.indexOf(tx.category) >= 0 ? tx.category : '기타',
+      amount: Number(tx.amount),
+      date: tx.date || new Date().toISOString().slice(0, 10),
+      memo: tx.memo || ''
+    };
+    state.transactions.push(record);
+    saveState();
+    renderSummary();
+    renderTransactions();
+    return record;
+  }
+
+  function deleteTransaction(id) {
+    state.transactions = state.transactions.filter(function (t) { return t.id !== id; });
+    saveState();
+    renderSummary();
+    renderTransactions();
+  }
+
+  function getTotals() {
+    var totalIncome = 0, totalExpense = 0;
+    state.transactions.forEach(function (t) {
+      if (t.type === 'income') totalIncome += t.amount;
+      else totalExpense += t.amount;
+    });
+    return { totalIncome: totalIncome, totalExpense: totalExpense, balance: totalIncome - totalExpense };
+  }
+
+  function renderSummary() {
+    var totals = getTotals();
+    document.getElementById('total-income').textContent = formatWon(totals.totalIncome);
+    document.getElementById('total-expense').textContent = formatWon(totals.totalExpense);
+    var balanceEl = document.getElementById('total-balance');
+    balanceEl.textContent = formatWon(totals.balance);
+    balanceEl.classList.remove('positive', 'negative');
+    balanceEl.classList.add(totals.balance >= 0 ? 'positive' : 'negative');
+  }
+
+  function renderTransactions() {
+    var wrap = document.getElementById('transaction-table-wrap');
+    var filter = document.getElementById('filter-category').value;
+    var list = state.transactions
+      .filter(function (t) { return !filter || t.category === filter; })
+      .slice()
+      .sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+
+    if (list.length === 0) {
+      wrap.innerHTML = '<div class="empty-state" data-testid="transaction-empty">거래 내역이 없습니다.</div>';
+      return;
+    }
+
+    var rows = list.map(function (t) {
+      var amountClass = t.type === 'income' ? 'positive' : 'negative';
+      var sign = t.type === 'income' ? '+' : '-';
+      return '' +
+        '<tr data-testid="tx-row-' + t.id + '">' +
+        '<td data-label="날짜">' + t.date + '</td>' +
+        '<td data-label="카테고리">' + escapeHtml(t.category) + '</td>' +
+        '<td data-label="메모">' + escapeHtml(t.memo) + '</td>' +
+        '<td data-label="금액" class="amount-cell mono ' + amountClass + '" data-testid="tx-amount-' + t.id + '">' + sign + formatWon(t.amount).replace('₩', '₩') + '</td>' +
+        '<td data-label="관리"><button class="btn btn-danger" data-action="delete-tx" data-id="' + t.id + '" data-testid="delete-tx-' + t.id + '">삭제</button></td>' +
+        '</tr>';
+    }).join('');
+
+    wrap.innerHTML = '' +
+      '<table class="mono" data-testid="transaction-table"><thead><tr><th>날짜</th><th>카테고리</th><th>메모</th><th>금액</th><th>관리</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  // ---------- Settlement ----------
+
+  function distribute(total, n) {
+    if (n <= 0) return [];
+    var base = Math.trunc(total / n);
+    var remainder = total - base * n;
+    var amounts = new Array(n).fill(base);
+    var extra = Math.sign(remainder);
+    for (var i = 0; i < Math.abs(remainder); i++) {
+      amounts[i] += extra;
+    }
+    return amounts;
+  }
+
+  function settle() {
+    var totals = getTotals();
+    var n = state.students.length;
+    if (n === 0) {
+      state.settlement = null;
+      saveState();
+      renderSettlement();
+      return null;
+    }
+    var amounts = distribute(totals.balance, n);
+    var sortedStudents = state.students.slice().sort(function (a, b) { return a.number - b.number; });
+    var studentAmounts = sortedStudents.map(function (s, idx) {
+      return { id: s.id, number: s.number, name: s.name, amount: amounts[idx] };
+    });
+    state.settlement = {
+      settledAt: new Date().toISOString(),
+      totalIncome: totals.totalIncome,
+      totalExpense: totals.totalExpense,
+      balance: totals.balance,
+      studentCount: n,
+      studentAmounts: studentAmounts
+    };
+    saveState();
+    renderSettlement();
+    return state.settlement;
+  }
+
+  function renderSettlementPlaceholderIfNeeded() {
+    if (currentTab === 'settlement') renderSettlement();
+  }
+
+  function renderSettlement() {
+    var container = document.getElementById('settlement-result');
+    var s = state.settlement;
+    if (!s) {
+      container.innerHTML = '<div class="empty-state" data-testid="settlement-empty">아직 정산하지 않았습니다. "정산하기" 버튼을 눌러주세요.</div>';
+      return;
+    }
+    var overallBadge = s.balance >= 0
+      ? '<span class="badge badge-green" data-testid="settlement-overall-badge">전체 환급 ' + formatWon(s.balance) + '</span>'
+      : '<span class="badge badge-red" data-testid="settlement-overall-badge">전체 추가징수 ' + formatWon(Math.abs(s.balance)) + '</span>';
+
+    var rows = s.studentAmounts.map(function (sa) {
+      var isRefund = sa.amount >= 0;
+      var badge = isRefund
+        ? '<span class="badge badge-green" data-testid="settlement-badge-' + sa.id + '">환급 ' + formatWon(sa.amount) + '</span>'
+        : '<span class="badge badge-red" data-testid="settlement-badge-' + sa.id + '">징수 ' + formatWon(Math.abs(sa.amount)) + '</span>';
+      return '' +
+        '<tr data-testid="settlement-row-' + sa.id + '">' +
+        '<td data-label="번호">' + sa.number + '</td>' +
+        '<td data-label="이름">' + escapeHtml(sa.name) + '</td>' +
+        '<td data-label="정산액">' + badge + '</td>' +
+        '</tr>';
+    }).join('');
+
+    container.innerHTML = '' +
+      '<div style="margin-bottom:16px;">' + overallBadge + ' <span class="badge badge-accent">학생 ' + s.studentCount + '명</span></div>' +
+      '<table class="settlement-table mono" data-testid="settlement-table"><thead><tr><th>번호</th><th>이름</th><th>정산액</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  // ---------- Tabs ----------
+
+  function setTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    });
+    document.querySelectorAll('.panel').forEach(function (panel) {
+      panel.classList.toggle('active', panel.id === 'panel-' + tab);
+    });
+    if (tab === 'settlement') renderSettlement();
+  }
+
+  // ---------- Modals ----------
+
+  function openModal(id) {
+    var modal = document.getElementById(id);
+    modal.classList.remove('hidden');
+    document.getElementById('panel-students').inert = true;
+    document.getElementById('panel-transactions').inert = true;
+    document.getElementById('panel-settlement').inert = true;
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+    document.getElementById('panel-students').inert = false;
+    document.getElementById('panel-transactions').inert = false;
+    document.getElementById('panel-settlement').inert = false;
+  }
+
+  // ---------- Export / Import ----------
+
+  function exportJson() {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'semester-finance-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function importJson(file) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var parsed = JSON.parse(e.target.result);
+        state.students = parsed.students || [];
+        state.transactions = parsed.transactions || [];
+        state.settlement = parsed.settlement || null;
+        state.nextStudentNumber = parsed.nextStudentNumber || (state.students.length + 1);
+        saveState();
+        renderAll();
+      } catch (err) {
+        alert('올바른 JSON 파일이 아닙니다.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- Utilities ----------
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function renderAll() {
+    renderSummary();
+    renderStudents();
+    renderTransactions();
+    renderSettlement();
+  }
+
+  // ---------- Event bindings ----------
+
+  document.getElementById('btn-add-student').addEventListener('click', function () {
+    document.getElementById('student-name-input').value = '';
+    openModal('student-modal');
+  });
+  document.getElementById('close-student-modal').addEventListener('click', function () { closeModal('student-modal'); });
+  document.getElementById('student-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('student-name-input').value;
+    if (addStudent(name)) closeModal('student-modal');
+  });
+
+  document.getElementById('btn-add-transaction').addEventListener('click', function () {
+    document.getElementById('transaction-form').reset();
+    document.getElementById('tx-date-input').value = new Date().toISOString().slice(0, 10);
+    openModal('transaction-modal');
+  });
+  document.getElementById('close-transaction-modal').addEventListener('click', function () { closeModal('transaction-modal'); });
+  document.getElementById('transaction-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var tx = {
+      type: document.getElementById('tx-type-input').value,
+      category: document.getElementById('tx-category-input').value,
+      amount: document.getElementById('tx-amount-input').value,
+      date: document.getElementById('tx-date-input').value,
+      memo: document.getElementById('tx-memo-input').value
+    };
+    if (addTransaction(tx)) closeModal('transaction-modal');
+  });
+
+  document.getElementById('student-list').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action="delete-student"]');
+    if (!btn) return;
+    if (confirm('이 학생을 삭제할까요?')) deleteStudent(btn.getAttribute('data-id'));
+  });
+
+  document.getElementById('transaction-table-wrap').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action="delete-tx"]');
+    if (!btn) return;
+    if (confirm('이 거래 내역을 삭제할까요?')) deleteTransaction(btn.getAttribute('data-id'));
+  });
+
+  document.getElementById('filter-category').addEventListener('change', renderTransactions);
+
+  document.querySelectorAll('.tab-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setTab(btn.getAttribute('data-tab')); });
+  });
+
+  document.getElementById('btn-settle').addEventListener('click', function () {
+    var btn = document.getElementById('btn-settle');
+    btn.disabled = true;
+    btn.textContent = '계산 중...';
+    setTimeout(function () {
+      settle();
+      btn.disabled = false;
+      btn.textContent = '정산하기';
+    }, 150);
+  });
+
+  document.getElementById('btn-export').addEventListener('click', exportJson);
+  document.getElementById('btn-print').addEventListener('click', function () { window.print(); });
+  document.getElementById('btn-import').addEventListener('click', function () {
+    document.getElementById('import-file-input').click();
+  });
+  document.getElementById('import-file-input').addEventListener('change', function (e) {
+    if (e.target.files && e.target.files[0]) importJson(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeModal('student-modal');
+      closeModal('transaction-modal');
+    }
+  });
+
+  // ---------- Test hooks ----------
+
+  window.__addStudent = function (name) { return addStudent(name); };
+  window.__addTransaction = function (tx) { return addTransaction(tx); };
+  window.__getState = function () { return JSON.parse(JSON.stringify(state)); };
+  window.__settle = function () { return settle(); };
+  window.__setTab = function (tab) { setTab(tab); };
+
+  // ---------- Init ----------
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
